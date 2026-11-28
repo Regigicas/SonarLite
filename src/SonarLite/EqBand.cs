@@ -103,7 +103,7 @@ public sealed class EqBand : PresetSetting
 
     public string GainText
     {
-        get => _gain.ToString("0.0", CultureInfo.CurrentCulture);
+        get => (Math.Abs(_gain) < 0.05 ? 0.0 : _gain).ToString("0.0", CultureInfo.CurrentCulture);
         set => ParseInto(value, v => Gain = v, nameof(GainText));
     }
 
@@ -181,6 +181,8 @@ public sealed class EqBand : PresetSetting
     private bool SetGain(double value, bool send)
     {
         double v = Math.Round(Math.Clamp(value, -MaxGain, MaxGain), 1);
+        if (v == 0)
+            v = 0; // Round(-0.04, 1) is -0.0, which formats as "-0,0"
         if (!SetProperty(ref _gain, v, nameof(Gain)))
             return false;
         OnPropertyChanged(nameof(GainText));

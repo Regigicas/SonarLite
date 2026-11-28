@@ -72,6 +72,8 @@ public sealed class SliderSetting(PresetEditorViewModel editor, string label, st
         set
         {
             double v = Math.Clamp(Math.Round(value / step) * step, minimum, maximum);
+            if (v == 0)
+                v = 0; // Round(-0.3) * step is -0.0, which formats as "-0,0"
             if (!SetProperty(ref _value, v))
                 return;
             OnPropertyChanged(nameof(ValueText));
@@ -84,7 +86,8 @@ public sealed class SliderSetting(PresetEditorViewModel editor, string label, st
         }
     }
 
-    public string ValueText => string.Format(format, _value);
+    // Values that round to zero (including -0.0 and tiny negatives loaded from Sonar) show as plain 0.
+    public string ValueText => string.Format(format, Math.Abs(_value) < step / 2 ? 0.0 : _value);
 
     internal override void Load(SonarConfig config)
     {
