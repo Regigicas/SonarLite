@@ -83,7 +83,12 @@ Rust + Tauri version (`rust/README.md`). It is not in the solution or CI, and th
 use it. `sonarlite-core` mirrors the .NET classes (`GgHost`, `SonarProcess`, `SonarClient`,
 `SonarConfig`, `to_decibels`) using tokio, axum, reqwest, tungstenite and `windows-sys`. `fakegg`
 mirrors `FakeGG`; `fakegg --launch` also runs Sonar through `SonarProcess` and checks the API.
-It writes the same `sonar.json` as the app, so stop SonarLite (`--exit`) before running it.
+`sonarlite-app` (`sonarlite-rs.exe`, Tauri 2, built with plain cargo, no npm or Tauri CLI) is
+phase 2: the lifecycle of `App.xaml.cs` (same `Local\SonarLite*` mutex and events, so `--exit`
+works across both apps), tray menu, autostart with the same Run entries, a placeholder page
+in `ui/`, and clean shutdown on Windows log-off through a hidden window (`session_end.rs`).
+The window is destroyed on close so WebView2 exits. It and `fakegg` write the same files as
+the .NET app, so stop SonarLite (`--exit`) before running them.
 Keep the two cores in sync when the protocol changes.
 
 **`docs/sonar-api.md` is the reference** for how Sonar depends on GG, the REST endpoints, the
