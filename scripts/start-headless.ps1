@@ -4,16 +4,25 @@
 param(
     [int]$Port = 6399,
     [string]$SonarDir = 'C:\Program Files\SteelSeries\GG\apps\sonar',
-    [string]$SonarDataDir = 'C:\ProgramData\SteelSeries\GG\apps\sonar'
+    [string]$SonarDataDir = 'C:\ProgramData\SteelSeries\GG\apps\sonar',
+    # Use the Rust port of FakeGG (rust\fakegg) instead of the .NET one.
+    [switch]$Rust
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $logs = Join-Path $root 'logs'
-$fakeGGExe = Join-Path $root 'src\FakeGG\bin\Release\net10.0\FakeGG.exe'
 $discovery = Join-Path $env:LOCALAPPDATA 'SonarLite\sonar.json'
 
-if (-not (Test-Path $fakeGGExe)) {
-    dotnet build (Join-Path $root 'src\FakeGG') -c Release | Out-Null
+if ($Rust) {
+    $fakeGGExe = Join-Path $root 'rust\target\release\fakegg.exe'
+    if (-not (Test-Path $fakeGGExe)) {
+        cargo build --release --manifest-path (Join-Path $root 'rust\Cargo.toml') | Out-Null
+    }
+} else {
+    $fakeGGExe = Join-Path $root 'src\FakeGG\bin\Release\net10.0\FakeGG.exe'
+    if (-not (Test-Path $fakeGGExe)) {
+        dotnet build (Join-Path $root 'src\FakeGG') -c Release | Out-Null
+    }
 }
 
 # GGEZ supervises the others, so it goes first or it would respawn them.
