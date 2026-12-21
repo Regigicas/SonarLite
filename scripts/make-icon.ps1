@@ -16,9 +16,9 @@ $frames = foreach ($size in $sizes) {
     $bg = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 255, 106, 0))
     $g.FillEllipse($bg, 1 * $u, 1 * $u, 30 * $u, 30 * $u)
 
-    # Five bars blur together at small sizes (Task Manager, tray at 100 %), so those get three.
-    if ($size -le 24) { $xs = 10, 16, 22; $heights = 10, 18, 10; $width = [Math]::Max(2, 3 * $u) }
-    else { $xs = 8, 12, 16, 20, 24; $heights = 6, 14, 20, 14, 6; $width = 3 * $u }
+    # Three bars at every size: five blur together at small sizes (Task Manager, the tray),
+    # and one design everywhere keeps the icon the same wherever it is downscaled.
+    $xs = 10, 16, 22; $heights = 10, 18, 10; $width = [Math]::Max(2, 3 * $u)
     $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White), $width
     $pen.StartCap = $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
     for ($i = 0; $i -lt $xs.Count; $i++) {
