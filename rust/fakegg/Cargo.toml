@@ -1,0 +1,14 @@
+[package]
+name = "fakegg"
+description = "Standalone FakeGG for the headless scripts, optionally launching Sonar itself"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+sonarlite-core.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

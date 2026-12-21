@@ -9,3 +9,6 @@ logs/
 *.DotSettings.user
 .idea/
 .vscode/
+
+# Rust port (rust/)
+target/
