@@ -18,7 +18,7 @@ anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
-tauri = { version = "2", features = ["tray-icon", "image-ico"] }
+tauri = { version = "2", features = ["tray-icon", "image-ico", "image-png"] }
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

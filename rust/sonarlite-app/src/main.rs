@@ -6,6 +6,7 @@
 
 mod autostart;
 mod controller;
+mod icons;
 mod instance;
 mod session_end;
 mod settings;
@@ -17,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use sonarlite_core::{GgHost, SonarProcess, SonarState};
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{IconMenuItem, Menu, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
@@ -42,7 +43,7 @@ struct AppState {
     exiting: AtomicBool,
     /// Set once Sonar and the fake GG are stopped, at the end of [`exit`].
     stopped: watch::Sender<bool>,
-    autostart_item: Mutex<Option<CheckMenuItem<Wry>>>,
+    tray_items: Mutex<Option<TrayItems>>,
     /// Where the window was when last closed, to reopen it there (for this run only).
     last_bounds: Mutex<Option<(PhysicalPosition<i32>, PhysicalSize<u32>)>>,
 }
@@ -90,7 +91,7 @@ fn main() {
             status: Mutex::new("Iniciando Sonar…".into()),
             exiting: AtomicBool::new(false),
             stopped: watch::channel(false).0,
-            autostart_item: Mutex::new(None),
+            tray_items: Mutex::new(None),
             last_bounds: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
@@ -223,32 +224,44 @@ fn set_status(app: &AppHandle, status: String) {
     *app.state::<AppState>().status.lock().unwrap() = status;
 }
 
+/// The tray menu items with their glyphs, to redraw them when the theme changes.
+struct TrayItems {
+    items: Vec<(IconMenuItem<Wry>, char)>,
+    autostart: IconMenuItem<Wry>,
+    dark: bool,
+}
+
+fn autostart_glyph() -> char {
+    if autostart::is_enabled() { icons::CHECKED } else { icons::UNCHECKED }
+}
+
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let autostart_item = CheckMenuItem::with_id(
-        app,
-        "autostart",
-        "Iniciar con Windows (en lugar de GG)",
-        true,
-        autostart::is_enabled(),
-        None::<&str>,
-    )?;
+    let dark = icons::menus_are_dark();
+    let item = |id: &str, text: &str, glyph: char| IconMenuItem::with_id(app, id, text, true, icons::glyph(glyph, dark), None::<&str>);
+    // Like the WPF menu, the autostart state is a check-box glyph rather than a check item.
+    let autostart_item = item("autostart", "Iniciar con Windows (en lugar de GG)", autostart_glyph())?;
+    let items = vec![
+        (item("open", "Abrir", icons::OPEN)?, icons::OPEN),
+        (item("restart", "Reiniciar Sonar", icons::RESTART)?, icons::RESTART),
+        (item("gg", "Volver a SteelSeries GG", icons::SWITCH)?, icons::SWITCH),
+        (item("exit", "Salir", icons::EXIT)?, icons::EXIT),
+    ];
     let menu = Menu::with_items(
         app,
         &[
-            &MenuItem::with_id(app, "open", "Abrir", true, None::<&str>)?,
-            &MenuItem::with_id(app, "restart", "Reiniciar Sonar", true, None::<&str>)?,
+            &items[0].0,
+            &items[1].0,
             &PredefinedMenuItem::separator(app)?,
             &autostart_item,
-            &MenuItem::with_id(app, "gg", "Volver a SteelSeries GG", true, None::<&str>)?,
+            &items[2].0,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "exit", "Salir", true, None::<&str>)?,
+            &items[3].0,
         ],
     )?;
-    *app.state::<AppState>().autostart_item.lock().unwrap() = Some(autostart_item);
+    *app.state::<AppState>().tray_items.lock().unwrap() = Some(TrayItems { items, autostart: autostart_item, dark });
 
-    let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.ico"))?;
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(icon)
+        .icon(icons::tray_icon()?)
         .tooltip("Sonar Lite")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -275,8 +288,9 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
                 let app = tray.app_handle();
                 match button {
                     MouseButton::Left => open_window(app),
-                    // The registry can change behind our back (the .NET app, GG's installer).
-                    _ => refresh_autostart_item(app),
+                    // The registry can change behind our back (the .NET app, GG's installer),
+                    // and so can the theme the menu follows.
+                    _ => refresh_tray_items(app),
                 }
             }
         })
@@ -289,13 +303,21 @@ fn toggle_autostart(app: &AppHandle) {
     if let Err(e) = result {
         error!("Could not change autostart: {e}");
     }
-    refresh_autostart_item(app);
+    refresh_tray_items(app);
 }
 
-fn refresh_autostart_item(app: &AppHandle) {
-    if let Some(item) = app.state::<AppState>().autostart_item.lock().unwrap().as_ref() {
-        let _ = item.set_checked(autostart::is_enabled());
+fn refresh_tray_items(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let mut guard = state.tray_items.lock().unwrap();
+    let Some(tray) = guard.as_mut() else { return };
+    let dark = icons::menus_are_dark();
+    if dark != tray.dark {
+        tray.dark = dark;
+        for (item, glyph) in &tray.items {
+            let _ = item.set_icon(icons::glyph(*glyph, dark));
+        }
     }
+    let _ = tray.autostart.set_icon(icons::glyph(autostart_glyph(), dark));
 }
 
 fn open_window(app: &AppHandle) {
