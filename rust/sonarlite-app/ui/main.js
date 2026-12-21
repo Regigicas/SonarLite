@@ -145,7 +145,9 @@ class ChannelCard {
       el("h3", {}, info.name), this.valueLabel,
       el("div", { class: "slider" }, this.slider), this.mute,
       this.isMaster ? null : this.devices, this.isMaster ? null : this.presetSelect);
+    this.slider.value = "0";
     this.setMuted(false);
+    this.refreshText();
   }
 
   setMuted(muted) {
@@ -185,6 +187,16 @@ class ChannelCard {
 }
 
 export const presetLabel = (p) => (p.isFavorite ? `★ ${p.name}` : p.name);
+
+// The controller's channel table (controller.rs CHANNELS), so the mixer shows placeholder
+// cards while Sonar starts, like the WPF app does.
+const CHANNELS = [
+  { role: "game", name: "Juego", redirectionId: "game", vad: "game", canDisable: false },
+  { role: "chatRender", name: "Chat", redirectionId: "chat", vad: "chatRender", canDisable: false },
+  { role: "media", name: "Media", redirectionId: "media", vad: "media", canDisable: true },
+  { role: "aux", name: "Aux", redirectionId: "aux", vad: "aux", canDisable: true },
+  { role: "chatCapture", name: "Micrófono", redirectionId: "mic", vad: "chatCapture", canDisable: false },
+];
 
 const master = new ChannelCard({ role: "master", name: "Master" });
 const mixer = document.getElementById("mixer");
@@ -368,6 +380,7 @@ export function refreshAll() {
       master.applyVolume(snap.master.volume, snap.master.muted);
       for (const info of snap.channels) {
         const channel = state.channels.find((c) => c.role === info.role);
+        if (!channel) continue;
         channel.applyVolume(info.volume, info.muted);
         channel.applyEnabled(info.enabled);
         if (channel.enabledBox && document.activeElement !== channel.enabledBox) channel.enabledBox.checked = info.enabled;
@@ -427,6 +440,8 @@ invoke("get_status").then((text) => {
   state.sonarStatus = text;
   setStatus(text);
 });
+ensureChannels(CHANNELS);
+refreshChatMixText();
 setConnected(false);
 refreshAll();
 setInterval(poll, POLL_INTERVAL);
