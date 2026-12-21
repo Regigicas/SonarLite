@@ -7,7 +7,7 @@ la app hace de "GG" para Sonar y ofrece su propia interfaz en la bandeja del sis
 | | GG oficial | Sonar Lite |
 |---|---|---|
 | Procesos | 5 | 2 (SonarLite + SteelSeriesSonar) |
-| RAM (working set) | ~900 MB | ~120 MB en reposo |
+| RAM de la app (working set) | ~900 MB | ~20 MB en reposo, con la ventana cerrada |
 
 ![Mezclador](docs/img/mezclador.png)
 
@@ -18,7 +18,8 @@ la app hace de "GG" para Sonar y ofrece su propia interfaz en la bandeja del sis
 ## Requisitos
 
 - Windows 10/11 con **SteelSeries GG instalado** (Sonar Lite usa su `SteelSeriesSonar.exe`, su driver y su APO).
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) para compilar.
+- WebView2 Runtime para la ventana (viene con Windows 11).
+- [Rust](https://rustup.rs) estable (toolchain MSVC) para compilar.
 
 ## Uso
 
@@ -26,12 +27,17 @@ la app hace de "GG" para Sonar y ofrece su propia interfaz en la bandeja del sis
 scripts\publish.ps1        # compila y publica en %LOCALAPPDATA%\Programs\SonarLite
 ```
 
+Si SonarLite está en marcha, el script lo cierra limpiamente antes de copiar el ejecutable y lo
+vuelve a abrir después. Con `-Start` lo abre aunque no estuviera en marcha.
+
 - Al arrancar cierra GG si está abierto y lanza Sonar contra el GG embebido.
 - Icono de bandeja: clic = abrir; menú = reiniciar Sonar, **Iniciar con Windows (en lugar de GG)**,
   **Volver a SteelSeries GG** (p. ej. para actualizar firmware) y Salir.
 - `SonarLite.exe --minimized` arranca solo en la bandeja; `SonarLite.exe --exit` cierra la
   instancia en marcha limpiamente.
 - Logs: `%LOCALAPPDATA%\SonarLite\logs\` (`sonarlite.log` y `sonar.log`).
+- Al cerrar la ventana la app se queda en la bandeja y WebView2 se cierra del todo, así que en
+  reposo solo ocupa unos MB.
 
 Funciones: volumen y mute de master y de los 5 canales (en % o en dB reales), ChatMix,
 dispositivo físico de cada canal, preset de EQ por canal, edición y gestión de presets, enrutado
@@ -82,9 +88,12 @@ de aplicaciones a canales y desactivación de canales.
 
 ## Estructura
 
-- `src/SonarLite.Core` — `GgHost` (GG mínimo), `SonarProcess` (lanza/vigila Sonar), `SonarClient` (API REST).
-- `src/SonarLite` — app WPF de bandeja.
-- `src/FakeGG` + `scripts/*-headless.ps1` — modo sin interfaz, para pruebas.
+Escrito en Rust, con [Tauri 2](https://tauri.app) para la ventana. Se compila solo con cargo, sin
+npm ni la CLI de Tauri. Más detalle en [rust/README.md](rust/README.md).
+
+- `rust/sonarlite-core` — `GgHost` (GG mínimo), `SonarProcess` (lanza/vigila Sonar), `SonarClient` (API REST).
+- `rust/sonarlite-app` — la app de bandeja (`SonarLite.exe`); la página de la ventana está en `ui/`.
+- `rust/fakegg` + `scripts/*-headless.ps1` — modo sin interfaz, para pruebas.
 - `docs/sonar-api.md` — arquitectura de Sonar y mapa de su API.
 - `_decompiled/` — referencia local del código de SteelSeries (ignorado por git, no redistribuir).
 

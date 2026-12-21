@@ -84,7 +84,7 @@ Notas sobre el enrutado (verificado):
 
 Cada canal es el volumen escalar del endpoint virtual (`SetMasterVolumeLevelScalar`, rango
 [-96, 0] dB por software). La conversión sigue la curva "audio taper" de Windows, no 20·log10:
-0,5 → -10,5 dB; 0,02 → -58,2 dB. Tabla medida en `src/SonarLite.Core/VolumeCurve.cs`.
+0,5 → -10,5 dB; 0,02 → -58,2 dB. Tabla medida en `rust/sonarlite-core/src/volume_curve.rs`.
 El master no es un endpoint: reescala proporcionalmente los canales.
 
 ### Dispositivo físico de salida por canal
