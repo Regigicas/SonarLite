@@ -1,12 +1,12 @@
 [package]
 name = "sonarlite-app"
-description = "Sonar Lite tray app on Tauri (phase 2: lifecycle, tray, single instance, autostart)"
+description = "Sonar Lite: the tray app (Tauri)"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "sonarlite-rs"
+name = "SonarLite"
 path = "src/main.rs"
 
 [build-dependencies]

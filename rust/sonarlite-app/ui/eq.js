@@ -1,4 +1,4 @@
-// The parametric EQ's bands and curve (EqBand.cs and EqCurve.cs of the WPF app).
+// The parametric EQ's bands and curve.
 
 import { clamp, fmt, fmtTrim } from "./util.js";
 

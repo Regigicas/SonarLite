@@ -44,7 +44,7 @@ pub fn find_processes(name: &str) -> Vec<u32> {
 }
 
 /// Terminates a process and waits up to `wait_ms` for it to go away. Errors (already gone,
-/// access denied) are ignored, like in the .NET version.
+/// access denied) are ignored.
 pub fn kill_process(pid: u32, wait_ms: u32) {
     unsafe {
         let handle = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, 0, pid);

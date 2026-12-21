@@ -35,7 +35,7 @@ async fn main() -> anyhow::Result<()> {
     let host = GgHost::start(port, Some(discovery_file)).await?;
 
     if launch {
-        run_sonar(&host, local.join("SonarLite").join("logs-rust")).await;
+        run_sonar(&host, local.join("SonarLite").join("logs-fakegg")).await;
     } else {
         tokio::signal::ctrl_c().await?;
     }

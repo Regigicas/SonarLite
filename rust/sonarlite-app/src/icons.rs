@@ -1,5 +1,5 @@
 //! Images for the tray: the app icon at the tray's size, and Segoe Fluent Icons glyphs for
-//! the menu items (the same ones the WPF menu uses), drawn with GDI.
+//! the menu items (as in the former WPF menu), drawn with GDI.
 
 use tauri::image::Image;
 use windows_sys::Win32::Graphics::Gdi::{
@@ -15,7 +15,7 @@ const APP_ICON: &[u8] = include_bytes!("../icons/icon.ico");
 
 /// Muda draws menu item bitmaps at 16x16 whatever the DPI.
 const MENU_ICON_SIZE: i32 = 16;
-/// The WPF menu's glyph size.
+/// Glyph size, as in the former WPF menu.
 const GLYPH_SIZE: i32 = 14;
 
 pub const OPEN: char = '\u{E8A7}';

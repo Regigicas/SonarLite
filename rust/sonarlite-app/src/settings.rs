@@ -1,4 +1,4 @@
-//! `%LOCALAPPDATA%\SonarLite\settings.json`, in the same format as the .NET app's
+//! `%LOCALAPPDATA%\SonarLite\settings.json`, in the format of the former .NET app's
 //! `AppSettings` (camelCase). Fields this version doesn't know are kept as they are.
 
 use std::collections::BTreeMap;
@@ -30,7 +30,7 @@ pub struct Settings {
 pub struct KnownApp {
     pub process_name: String,
     pub display_name: String,
-    /// ISO 8601 UTC, as .NET writes it, so plain string order is time order.
+    /// ISO 8601 UTC, as the former .NET app wrote it, so plain string order is time order.
     pub last_seen_utc: String,
 }
 
@@ -85,7 +85,7 @@ impl SettingsStore {
     }
 }
 
-/// The current time as .NET's round-trip format: `2026-12-21T01:02:03.4567890Z`.
+/// The current time in .NET's round-trip format (what existing files hold): `2026-12-21T01:02:03.4567890Z`.
 pub fn now_utc_iso() -> String {
     let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     let secs = since.as_secs() as i64;
@@ -114,7 +114,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_dotnet_settings_and_keeps_unknown_fields() {
+    fn reads_existing_settings_and_keeps_unknown_fields() {
         let json = r#"{"showDecibels":true,"knownApps":[{"processName":"Discord","displayName":"Discord",
             "lastSeenUtc":"2026-12-20T14:44:00.5436119Z"}],"routingRules":[],"outputDevices":
             {"game":{"id":"{0.0.0}.{x}","friendlyName":"Auriculares"}},"futureField":1}"#;

@@ -1,4 +1,4 @@
-//! Sonar Lite on Tauri: the same lifecycle as the WPF app (App.xaml.cs) — single instance,
+//! Sonar Lite on Tauri: its lifecycle: single instance,
 //! fake GG on a random port, Sonar supervised by SonarProcess, tray menu, autostart, clean
 //! shutdown. The window's page (ui/) talks to `controller` through Tauri commands.
 
@@ -68,7 +68,7 @@ fn main() {
         return;
     }
 
-    init_logging(&data_directory().join("logs").join("sonarlite-rs.log"));
+    init_logging(&data_directory().join("logs").join("sonarlite.log"));
 
     if !SonarProcess::is_installed(Path::new(SONAR_DIRECTORY)) {
         message_box(&format!("No se encuentra SteelSeries Sonar en\n{SONAR_DIRECTORY}"));
@@ -238,7 +238,7 @@ fn autostart_glyph() -> char {
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let dark = icons::menus_are_dark();
     let item = |id: &str, text: &str, glyph: char| IconMenuItem::with_id(app, id, text, true, icons::glyph(glyph, dark), None::<&str>);
-    // Like the WPF menu, the autostart state is a check-box glyph rather than a check item.
+    // Like the former WPF menu, the autostart state is a check-box glyph rather than a check item.
     let autostart_item = item("autostart", "Iniciar con Windows (en lugar de GG)", autostart_glyph())?;
     let items = vec![
         (item("open", "Abrir", icons::OPEN)?, icons::OPEN),
@@ -288,7 +288,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
                 let app = tray.app_handle();
                 match button {
                     MouseButton::Left => open_window(app),
-                    // The registry can change behind our back (the .NET app, GG's installer),
+                    // The registry can change behind our back (an older install, GG's installer),
                     // and so can the theme the menu follows.
                     _ => refresh_tray_items(app),
                 }
@@ -370,7 +370,7 @@ fn remember_bounds(app: &AppHandle) {
 }
 
 /// The window is destroyed on close, not hidden, to free WebView2; then the working set is
-/// handed back to Windows, as the WPF app does after its GC.
+/// handed back to Windows.
 fn on_window_destroyed(_app: &AppHandle) {
     std::thread::spawn(|| {
         std::thread::sleep(Duration::from_millis(500));

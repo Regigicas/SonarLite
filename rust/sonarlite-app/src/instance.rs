@@ -1,5 +1,5 @@
-//! Single instance, with the same named objects as the .NET app (so `SonarLite.exe --exit`
-//! and `sonarlite-rs --exit` stop either one): the mutex `Local\SonarLite`, plus the
+//! Single instance (the names are those of the former .NET app, so `SonarLite.exe --exit`
+//! also stops an older install): the mutex `Local\SonarLite`, plus the
 //! auto-reset events `Local\SonarLite.Show` and `Local\SonarLite.Exit` that a second launch
 //! sets to forward its request to the running instance.
 

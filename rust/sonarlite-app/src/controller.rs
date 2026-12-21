@@ -1,5 +1,5 @@
 //! Everything the window shows and does through Sonar, minus the drawing: the Rust side of
-//! the WPF app's `MainViewModel` (ViewModels.cs, AppsViewModel.cs) and `AppRouter`.
+//! the mixer, presets and apps state, and the routing rules.
 //!
 //! It lives for the whole app, not the window: Sonar's events, routing rules and output
 //! restore run with the window closed. The page asks for snapshots (`snapshot`, `poll`) and
@@ -185,8 +185,7 @@ impl Controller {
 
     // --- Snapshots -------------------------------------------------------------------
 
-    /// Everything the window shows (the WPF app's RefreshAllAsync). Also restores lost
-    /// outputs and applies routing rules.
+    /// Everything the window shows. Also restores lost outputs and applies routing rules.
     pub async fn snapshot(self: &Arc<Self>) -> CmdResult<Value> {
         let Some(client) = self.client() else {
             let state = self.state.lock().await;
@@ -304,7 +303,7 @@ impl Controller {
         state.last_routing = routing;
     }
 
-    // --- Routing rules (AppRouter) ----------------------------------------------------
+    // --- Routing rules ---------------------------------------------------------------
 
     async fn on_session_opened(self: &Arc<Self>, opened: DeviceSessions) {
         let Some(client) = self.client() else { return };
@@ -568,7 +567,7 @@ fn main_session<'a>(sessions: &[(&'a AudioSession, &'a DeviceSessions)]) -> Opti
     let rank = |s: &AudioSession, d: &DeviceSessions| {
         (if s.state == "active" { 2 } else { 0 }) + i32::from(APP_CHANNEL_ROLES.contains(&d.role.as_str()))
     };
-    // max_by_key keeps the last maximum; the .NET version keeps the first.
+    // max_by_key keeps the last maximum, so going in reverse keeps the first.
     sessions.iter().rev().max_by_key(|(s, d)| rank(s, d)).copied()
 }
 

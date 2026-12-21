@@ -1,5 +1,5 @@
-// "Presets" tab: edits the selected preset of one channel and manages the channel's presets
-// (PresetEditorViewModel.cs). Like GG, every change goes straight to Sonar (which applies and
+// "Presets" tab: edits the selected preset of one channel and manages the channel's presets.
+// Like GG, every change goes straight to Sonar (which applies and
 // saves it), built-in presets included; "Restablecer" brings back a preset's original values.
 
 import { LatestValueSender, askName, clamp, confirmDialog, el, fmt, invoke, parseNumber, setOptions } from "./util.js";

@@ -1,4 +1,4 @@
-//! Autostart via HKCU\...\Run, the same entries as the .NET app. Enabling it also parks GG's
+//! Autostart via HKCU\...\Run, the same entries the former .NET app used. Enabling it also parks GG's
 //! own Run entry (the official stack would otherwise start at login and fight with us);
 //! disabling puts it back.
 

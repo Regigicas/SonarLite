@@ -70,7 +70,7 @@ impl GgHost {
         };
 
         // All requests go through one handler that matches paths case-insensitively,
-        // like the ASP.NET routing of the .NET version.
+        // like the ASP.NET routing GG itself uses.
         let app = Router::new().fallback(dispatch).with_state(host.clone());
         tokio::spawn(async move {
             let server = axum::serve(listener, app).with_graceful_shutdown(async {

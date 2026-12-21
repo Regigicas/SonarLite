@@ -1,4 +1,4 @@
-/* Fluent-like look in both themes, close to the WPF app's Fluent theme. */
+/* Fluent-like look in both themes. */
 :root {
   color-scheme: light dark;
   --bg: #f3f3f3;

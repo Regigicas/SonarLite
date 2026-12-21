@@ -28,7 +28,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_Threading",
 ] }
 
-# Small binaries are a goal, as in the .NET app.
+# A small binary and footprint are explicit goals.
 [profile.release]
 opt-level = "s"
 lto = true

@@ -189,7 +189,7 @@ class ChannelCard {
 export const presetLabel = (p) => (p.isFavorite ? `★ ${p.name}` : p.name);
 
 // The controller's channel table (controller.rs CHANNELS), so the mixer shows placeholder
-// cards while Sonar starts, like the WPF app does.
+// cards while Sonar starts.
 const CHANNELS = [
   { role: "game", name: "Juego", redirectionId: "game", vad: "game", canDisable: false },
   { role: "chatRender", name: "Chat", redirectionId: "chat", vad: "chatRender", canDisable: false },
@@ -364,7 +364,7 @@ const editor = new PresetEditor({ reportError, setStatus, refreshAll, isConnecte
 
 let refreshing = null;
 
-/** Everything (the WPF app's RefreshAllAsync). Concurrent calls share one request. */
+/** Everything. Concurrent calls share one request. */
 export function refreshAll() {
   refreshing ??= (async () => {
     try {
