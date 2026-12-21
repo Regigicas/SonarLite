@@ -1,0 +1,28 @@
+[package]
+name = "sonarlite-app"
+description = "Sonar Lite tray app on Tauri (phase 2: lifecycle, tray, single instance, autostart)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "sonarlite-rs"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+sonarlite-core.workspace = true
+tauri = { version = "2", features = ["tray-icon", "image-ico"] }
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+winreg = "0.55"
+windows-sys = { workspace = true, features = [
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Shutdown",
+    "Win32_UI_WindowsAndMessaging",
+] }

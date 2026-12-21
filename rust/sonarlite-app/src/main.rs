@@ -1,0 +1,350 @@
+//! Sonar Lite on Tauri. Phase 2: the same lifecycle as the WPF app (App.xaml.cs) — single
+//! instance, fake GG on a random port, Sonar supervised by SonarProcess, tray menu,
+//! autostart, clean shutdown — with a placeholder window. The mixer UI is phase 3.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod autostart;
+mod instance;
+mod session_end;
+
+use std::fs::File;
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use sonarlite_core::{GgHost, SonarProcess, SonarState};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+use tokio::sync::watch;
+use tracing::{error, info};
+
+use instance::{Instance, Request};
+
+const SONAR_DIRECTORY: &str = r"C:\Program Files\SteelSeries\GG\apps\sonar";
+const DEFAULT_GG_COMMAND: &str = r#""C:\Program Files\SteelSeries\GG\SteelSeriesGGEZ.exe" -dataPath="C:\ProgramData\SteelSeries\GG" -dbEnv=production -auto=true"#;
+const TRAY_ID: &str = "main";
+const WINDOW_LABEL: &str = "main";
+const SESSION_END_TIMEOUT: Duration = Duration::from_secs(20);
+
+struct AppState {
+    gg: Mutex<Option<GgHost>>,
+    sonar: Mutex<Option<SonarProcess>>,
+    status: Mutex<String>,
+    exiting: AtomicBool,
+    /// Set once Sonar and the fake GG are stopped, at the end of [`exit`].
+    stopped: watch::Sender<bool>,
+    autostart_item: Mutex<Option<CheckMenuItem<Wry>>>,
+}
+
+fn data_directory() -> PathBuf {
+    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    local.join("SonarLite")
+}
+
+fn main() {
+    let has_arg = |name: &str| std::env::args().skip(1).any(|a| a == name);
+
+    let signals = match Instance::acquire() {
+        Instance::Second(signals) => {
+            // Already running: forward the request to that instance (open its window, or --exit).
+            signals.send(if has_arg("--exit") { Request::Exit } else { Request::Show });
+            return;
+        }
+        Instance::First(signals) => signals,
+    };
+    if has_arg("--exit") {
+        return;
+    }
+
+    init_logging(&data_directory().join("logs").join("sonarlite-rs.log"));
+
+    if !SonarProcess::is_installed(Path::new(SONAR_DIRECTORY)) {
+        message_box(&format!("No se encuentra SteelSeries Sonar en\n{SONAR_DIRECTORY}"));
+        return;
+    }
+
+    // A GG update re-adds its autostart entry; park it again so both don't start at login.
+    if autostart::is_enabled() && autostart::is_gg_autostart_active() {
+        info!("GG autostart entry reappeared, parking it again");
+        if let Err(e) = autostart::enable() {
+            error!("Could not park GG's autostart entry: {e}");
+        }
+    }
+
+    let minimized = has_arg("--minimized");
+    let app = tauri::Builder::default()
+        .manage(AppState {
+            gg: Mutex::new(None),
+            sonar: Mutex::new(None),
+            status: Mutex::new("Iniciando Sonar…".into()),
+            exiting: AtomicBool::new(false),
+            stopped: watch::channel(false).0,
+            autostart_item: Mutex::new(None),
+        })
+        .invoke_handler(tauri::generate_handler![get_status])
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            create_tray(&handle)?;
+
+            let for_signals = handle.clone();
+            signals.listen(move |request| match request {
+                Request::Show => {
+                    let app = for_signals.clone();
+                    let _ = for_signals.run_on_main_thread(move || open_window(&app));
+                }
+                Request::Exit => {
+                    tauri::async_runtime::spawn(exit(for_signals.clone(), false));
+                }
+            });
+
+            let for_session = handle.clone();
+            session_end::watch(move || {
+                tauri::async_runtime::spawn(exit(for_session.clone(), false));
+                let mut stopped = for_session.state::<AppState>().stopped.subscribe();
+                let _ = tauri::async_runtime::block_on(async {
+                    tokio::time::timeout(SESSION_END_TIMEOUT, stopped.wait_for(|s| *s)).await
+                });
+            });
+
+            if !minimized {
+                open_window(&handle);
+            }
+            tauri::async_runtime::spawn(start_sonar(handle));
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("could not build the Tauri app");
+
+    app.run(|app, event| match event {
+        // Closing the window keeps the app in the tray; only exit() ends it (with a code).
+        RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+        RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == WINDOW_LABEL => {
+            on_window_destroyed(app);
+        }
+        _ => {}
+    });
+}
+
+#[tauri::command]
+fn get_status(state: tauri::State<'_, AppState>) -> String {
+    state.status.lock().unwrap().clone()
+}
+
+async fn start_sonar(app: AppHandle) {
+    let state = app.state::<AppState>();
+    let gg = match GgHost::start(0, Some(data_directory().join("sonar.json"))).await {
+        Ok(gg) => gg,
+        Err(e) => {
+            error!("Startup failed: {e:#}");
+            set_status(&app, format!("No se pudo iniciar Sonar: {e}"));
+            return;
+        }
+    };
+    let sonar = SonarProcess::new(gg.clone(), data_directory().join("logs"));
+    *state.gg.lock().unwrap() = Some(gg);
+    *state.sonar.lock().unwrap() = Some(sonar.clone());
+    if state.exiting.load(Ordering::SeqCst) {
+        return;
+    }
+
+    let mut states = sonar.subscribe_state();
+    let for_states = app.clone();
+    tauri::async_runtime::spawn(async move {
+        while states.changed().await.is_ok() {
+            let current = *states.borrow_and_update();
+            on_sonar_state_changed(&for_states, current);
+        }
+    });
+    sonar.start().await;
+}
+
+fn on_sonar_state_changed(app: &AppHandle, state: SonarState) {
+    info!("Sonar state: {state:?}");
+    let status = match state {
+        // Phase 3 attaches the mixer's SonarClient here.
+        SonarState::Running => "Sonar en marcha".to_owned(),
+        SonarState::Starting => "Iniciando Sonar…".to_owned(),
+        SonarState::Restarting => "Sonar se ha cerrado, reiniciando…".to_owned(),
+        SonarState::Failed => {
+            format!("Sonar no arranca. Revisa los logs en {}", data_directory().join("logs").display())
+        }
+        SonarState::Stopped => "Sonar detenido".to_owned(),
+    };
+    set_status(app, status);
+}
+
+fn set_status(app: &AppHandle, status: String) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let tooltip: String = format!("Sonar Lite — {status}").chars().take(127).collect();
+        let _ = tray.set_tooltip(Some(tooltip));
+    }
+    let _ = app.emit("status", &status);
+    *app.state::<AppState>().status.lock().unwrap() = status;
+}
+
+fn create_tray(app: &AppHandle) -> tauri::Result<()> {
+    let autostart_item = CheckMenuItem::with_id(
+        app,
+        "autostart",
+        "Iniciar con Windows (en lugar de GG)",
+        true,
+        autostart::is_enabled(),
+        None::<&str>,
+    )?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &MenuItem::with_id(app, "open", "Abrir", true, None::<&str>)?,
+            &MenuItem::with_id(app, "restart", "Reiniciar Sonar", true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &autostart_item,
+            &MenuItem::with_id(app, "gg", "Volver a SteelSeries GG", true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "exit", "Salir", true, None::<&str>)?,
+        ],
+    )?;
+    *app.state::<AppState>().autostart_item.lock().unwrap() = Some(autostart_item);
+
+    let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.ico"))?;
+    TrayIconBuilder::with_id(TRAY_ID)
+        .icon(icon)
+        .tooltip("Sonar Lite")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "open" => open_window(app),
+            "restart" => {
+                let state = app.state::<AppState>();
+                let sonar = state.sonar.lock().unwrap().clone();
+                if let Some(sonar) = sonar.filter(|_| !state.exiting.load(Ordering::SeqCst)) {
+                    tauri::async_runtime::spawn(async move { sonar.restart().await });
+                }
+            }
+            "autostart" => toggle_autostart(app),
+            "gg" => {
+                tauri::async_runtime::spawn(exit(app.clone(), true));
+            }
+            "exit" => {
+                tauri::async_runtime::spawn(exit(app.clone(), false));
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button, button_state: MouseButtonState::Up, .. } = event {
+                let app = tray.app_handle();
+                match button {
+                    MouseButton::Left => open_window(app),
+                    // The registry can change behind our back (the .NET app, GG's installer).
+                    _ => refresh_autostart_item(app),
+                }
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
+
+fn toggle_autostart(app: &AppHandle) {
+    let result = if autostart::is_enabled() { autostart::disable() } else { autostart::enable() };
+    if let Err(e) = result {
+        error!("Could not change autostart: {e}");
+    }
+    refresh_autostart_item(app);
+}
+
+fn refresh_autostart_item(app: &AppHandle) {
+    if let Some(item) = app.state::<AppState>().autostart_item.lock().unwrap().as_ref() {
+        let _ = item.set_checked(autostart::is_enabled());
+    }
+}
+
+fn open_window(app: &AppHandle) {
+    if app.state::<AppState>().exiting.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    let built = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("index.html".into()))
+        .title("Sonar Lite")
+        .inner_size(560.0, 420.0)
+        .min_inner_size(420.0, 300.0)
+        .build();
+    if let Err(e) = built {
+        error!("Could not open the window: {e}");
+    }
+}
+
+/// The window is destroyed on close, not hidden, to free WebView2; then the working set is
+/// handed back to Windows, as the WPF app does after its GC.
+fn on_window_destroyed(_app: &AppHandle) {
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(500));
+        unsafe {
+            use windows_sys::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+            SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+        }
+    });
+}
+
+/// Stops Sonar through its own shutdown sequence, then ends the app. With `launch_gg` it
+/// hands over to the official app (e.g. for firmware updates).
+async fn exit(app: AppHandle, launch_gg: bool) {
+    let state = app.state::<AppState>();
+    if state.exiting.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    info!("Exiting");
+    if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
+        let _ = window.destroy();
+    }
+    if let Some(tray) = app.remove_tray_by_id(TRAY_ID) {
+        let _ = tray.set_visible(false);
+    }
+
+    let sonar = state.sonar.lock().unwrap().clone();
+    if let Some(sonar) = sonar {
+        sonar.stop().await;
+    }
+    let gg = state.gg.lock().unwrap().take();
+    if let Some(gg) = gg {
+        gg.stop();
+    }
+    state.stopped.send_replace(true);
+    info!("Stopped");
+
+    if launch_gg {
+        let command = autostart::gg_command().unwrap_or_else(|| DEFAULT_GG_COMMAND.to_owned());
+        let (exe, args) = autostart::split_command(&command);
+        if let Err(e) = std::process::Command::new(&exe).raw_arg(&args).spawn() {
+            error!("Could not start SteelSeries GG ({exe}): {e}");
+        }
+    }
+    app.exit(0);
+}
+
+fn init_logging(path: &Path) {
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let Ok(file) = File::create(path) else { return };
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::new("info"))
+        .with_ansi(false)
+        .with_writer(Mutex::new(file))
+        .init();
+}
+
+fn message_box(text: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    unsafe {
+        MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("Sonar Lite").as_ptr(), MB_OK | MB_ICONERROR);
+    }
+}

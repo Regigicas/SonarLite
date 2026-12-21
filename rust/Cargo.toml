@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["sonarlite-core", "fakegg"]
+members = ["sonarlite-core", "fakegg", "sonarlite-app"]
 
 [workspace.package]
 edition = "2024"
