@@ -1,0 +1,143 @@
+/* Fluent-like look in both themes, close to the WPF app's Fluent theme. */
+:root {
+  color-scheme: light dark;
+  --bg: #f3f3f3;
+  --card: #fbfbfb;
+  --card-stroke: #e5e5e5;
+  --text: #1b1b1b;
+  --text-2: #5d5d5d;
+  --accent: #005fb8;
+  --accent-text: #fff;
+  --control: #ffffff;
+  --control-stroke: #d6d6d6;
+  --hover: rgba(0, 0, 0, .04);
+  --divider: rgba(0, 0, 0, .1);
+  --point-fill: #f3f3f3;
+  --danger: #c42b1c;
+  font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #202020;
+    --card: #2b2b2b;
+    --card-stroke: #1d1d1d;
+    --text: #ffffff;
+    --text-2: #c5c5c5;
+    --accent: #60cdff;
+    --accent-text: #000;
+    --control: #2d2d2d;
+    --control-stroke: #3a3a3a;
+    --hover: rgba(255, 255, 255, .06);
+    --divider: rgba(255, 255, 255, .1);
+    --point-fill: #202020;
+    --danger: #ff99a4;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--bg); color: var(--text); user-select: none; overflow: hidden;
+}
+[hidden] { display: none !important; }
+
+/* Controls */
+button, select, input:not([type]), input[type=text] {
+  font: inherit; color: var(--text); background: var(--control);
+  border: 1px solid var(--control-stroke); border-radius: 4px; padding: 4px 10px; min-height: 30px;
+}
+button { cursor: default; }
+button:hover:not(:disabled), select:hover:not(:disabled) { background: color-mix(in srgb, var(--control), var(--text) 5%); }
+button:disabled, select:disabled, input:disabled { opacity: .45; }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+button.toggle[aria-pressed=true] { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+button.icon { min-width: 34px; padding: 4px 8px; }
+select { padding-right: 4px; text-overflow: ellipsis; }
+input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0 6px 0 0; vertical-align: -3px; }
+input[type=range] { accent-color: var(--accent); width: 100%; margin: 0; }
+label { white-space: nowrap; }
+.dim, .disabled { opacity: .4; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--divider); }
+.tabs button { border: none; background: none; border-radius: 4px 4px 0 0; padding: 6px 14px; color: var(--text-2); position: relative; }
+.tabs button[aria-selected=true] { color: var(--text); font-weight: 600; }
+.tabs button[aria-selected=true]::after {
+  content: ""; position: absolute; left: 30%; right: 30%; bottom: -1px; height: 3px; border-radius: 2px; background: var(--accent);
+}
+main { flex: 1; min-height: 0; display: flex; }
+.tab { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.card { background: var(--card); border: 1px solid var(--card-stroke); border-radius: 6px; padding: 10px 12px; }
+.info { margin: 0 4px; color: var(--text-2); }
+
+/* Mixer */
+.mixer { flex: 1; min-height: 0; display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.channel { width: 130px; flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; }
+.channel h3 { margin: 0; font-size: 14px; font-weight: 600; text-align: center; }
+.channel .value { text-align: center; color: var(--text-2); }
+.channel .slider { flex: 1; min-height: 80px; display: flex; justify-content: center; }
+.channel .slider input { writing-mode: vertical-lr; direction: rtl; width: 32px; height: 100%; }
+.channel .mute { align-self: center; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 16px; }
+.channel select { width: 100%; }
+.mixer .separator { width: 1px; flex: none; margin: 12px 2px; background: var(--divider); }
+.chatmix { display: grid; grid-template-columns: auto 110px 1fr 110px; gap: 8px; align-items: center; }
+.chatmix strong { margin-right: 8px; }
+.gain.right { text-align: right; }
+
+/* Status bar */
+.status-bar { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
+.status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spacer { flex: 1; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #d13438; flex: none; }
+.dot.on { background: #6ccb5f; }
+.optional { display: flex; align-items: center; gap: 14px; margin-right: 16px; }
+
+/* Presets */
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px; }
+.toolbar select { width: 130px; }
+.toolbar select.wide { width: 240px; }
+.toolbar #pe-favorite { margin-right: 10px; }
+.title { font-weight: 600; }
+#pe-body { display: flex; flex-direction: column; gap: 8px; }
+#eq-curve { display: block; width: 100%; height: 200px; margin-top: 8px; }
+.band { display: grid; grid-template-columns: 48px 160px 1fr 70px 16px 1fr 58px 16px 1fr 58px; align-items: center; margin-top: 3px; }
+.band.header { color: var(--text-2); margin-top: 8px; }
+.band.header .span2 { grid-column: span 2; }
+.band.header span:nth-child(3) { grid-column: 3 / span 2; padding-left: 12px; }
+.band.header span:nth-child(4) { grid-column: 6 / span 2; }
+.band.header span:nth-child(5) { grid-column: 9 / span 2; }
+.band input[type=range] { padding-left: 12px; }
+.band input:not([type]) { margin-left: 6px; min-height: 0; padding: 3px 6px; text-align: right; width: calc(100% - 6px); user-select: text; }
+.band .freq { grid-column: 3; } .band .freq-text { grid-column: 4; }
+.band .gain-slider { grid-column: 6; } .band .gain-text { grid-column: 7; }
+.band .q { grid-column: 9; } .band .q-text { grid-column: 10; }
+.sections { display: flex; flex-wrap: wrap; gap: 8px; }
+.section { width: 290px; }
+.section .title { display: block; margin: 2px 0 4px; }
+.row { display: grid; grid-template-columns: 80px 1fr 64px; gap: 6px; align-items: center; margin-top: 4px; }
+.row .value { text-align: right; color: var(--text-2); }
+.row.choice { grid-template-columns: 80px 1fr; margin-top: 6px; }
+.toggle-row { display: block; margin-top: 6px; }
+.note { margin: 8px 0 0; font-size: 12px; color: var(--text-2); }
+
+/* Apps */
+#apps { display: flex; flex-direction: column; gap: 4px; }
+.app { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) 170px auto 36px; gap: 8px; align-items: center; padding: 6px 12px; }
+.app .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app.silent .name { opacity: .6; }
+.app .detail { color: var(--text-2); opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.app .remove { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 12px; padding: 2px 6px; min-height: 26px; }
+.add-app { display: flex; gap: 8px; align-items: center; margin: 0 4px; }
+.add-app input { flex: 1; user-select: text; }
+
+/* Dialog */
+dialog { border: 1px solid var(--card-stroke); border-radius: 8px; background: var(--card); color: var(--text); padding: 20px 24px; width: 380px; }
+dialog::backdrop { background: rgba(0, 0, 0, .3); }
+dialog h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
+dialog p { margin: 0 0 12px; }
+dialog input { width: 100%; user-select: text; }
+.error { color: var(--danger); min-height: 1.4em; margin: 6px 0 0 !important; font-size: 12px; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.dialog-buttons button { min-width: 96px; }

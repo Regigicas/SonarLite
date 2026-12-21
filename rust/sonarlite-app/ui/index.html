@@ -4,19 +4,87 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sonar Lite</title>
-  <style>
-    :root { color-scheme: light dark; font-family: "Segoe UI Variable", "Segoe UI", sans-serif; }
-    body { margin: 0; padding: 24px; background: Canvas; color: CanvasText; }
-    h1 { font-size: 20px; font-weight: 600; margin: 0 0 16px; }
-    #status { font-size: 14px; padding: 12px 14px; border-radius: 6px; background: color-mix(in srgb, CanvasText 6%, Canvas); }
-    p { font-size: 13px; opacity: .7; }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Sonar Lite</h1>
-  <div id="status">…</div>
-  <p>Versión Rust + Tauri en construcción: el mezclador, las apps y los presets llegarán en la fase 3.
-     Mientras tanto, el menú del icono de la bandeja funciona igual que en la app normal.</p>
-  <script src="main.js"></script>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="mixer" aria-selected="true">Mezclador</button>
+    <button role="tab" data-tab="presets">Presets</button>
+    <button role="tab" data-tab="apps">Aplicaciones</button>
+  </nav>
+
+  <main>
+    <!-- Mixer: master, the five channels and ChatMix -->
+    <section id="tab-mixer" class="tab" role="tabpanel">
+      <div class="mixer" id="mixer"></div>
+      <div class="card chatmix" id="chatmix">
+        <strong>ChatMix</strong>
+        <span id="chatmix-game" class="gain right"></span>
+        <input type="range" id="chatmix-slider" min="-100" max="100" step="1" value="0">
+        <span id="chatmix-chat" class="gain"></span>
+      </div>
+    </section>
+
+    <!-- Preset editor -->
+    <section id="tab-presets" class="tab" role="tabpanel" hidden>
+      <div class="toolbar">
+        <select id="pe-channel" title="Canal"></select>
+        <select id="pe-preset" class="wide" title="Preset seleccionado en el canal"></select>
+        <button id="pe-favorite" class="icon toggle" title="Favorito: aparece al principio de la lista">★</button>
+        <button id="pe-new" title="Crea un preset con los ajustes neutros de Sonar">Nuevo</button>
+        <button id="pe-duplicate" title="Crea una copia del preset con sus ajustes actuales">Duplicar</button>
+        <button id="pe-rename" title="Los presets de SteelSeries no se pueden renombrar">Renombrar</button>
+        <button id="pe-reset" title="Vuelve a los valores predeterminados del preset">Restablecer</button>
+        <button id="pe-delete" title="Solo se pueden borrar presets propios, y cada canal conserva al menos uno">Borrar</button>
+      </div>
+      <p class="info" id="pe-info"></p>
+      <div id="pe-body" class="scroll">
+        <div class="card">
+          <label class="title"><input type="checkbox" id="pe-eq"> Ecualizador</label>
+          <canvas id="eq-curve" title="Arrastra un punto para cambiar la frecuencia y la ganancia de su banda; la rueda del ratón cambia el factor Q"></canvas>
+          <div class="band header">
+            <span>Banda</span><span>Tipo</span><span class="span2">Frecuencia (Hz)</span>
+            <span class="span2">Ganancia (dB)</span><span class="span2">Factor Q</span>
+          </div>
+          <div id="eq-bands"></div>
+        </div>
+        <div id="pe-sections" class="sections"></div>
+      </div>
+    </section>
+
+    <!-- Per-app routing -->
+    <section id="tab-apps" class="tab" role="tabpanel" hidden>
+      <p class="info">Elige a qué canal de Sonar va cada aplicación. En las que no tienen audio ahora, el cambio se aplica en cuanto vuelvan a sonar. «Siempre» lo reaplica en cada arranque (útil si la app cambia de ruta al actualizarse, como Discord).</p>
+      <div id="apps" class="scroll"></div>
+      <form id="app-add" class="add-app">
+        <label for="app-add-name">Añadir app (nombre del proceso):</label>
+        <input id="app-add-name" title="Por ejemplo: Discord o Discord.exe" autocomplete="off">
+        <button type="submit">Añadir</button>
+      </form>
+    </section>
+  </main>
+
+  <footer class="status-bar">
+    <span id="status-dot" class="dot"></span>
+    <span id="status" class="status-text">Iniciando Sonar…</span>
+    <span class="spacer"></span>
+    <span class="optional" id="optional-channels" title="Activa o desactiva el canal en Sonar; desactivado, su dispositivo virtual desaparece de Windows">Canales:</span>
+    <label title="Muestra la atenuación real de cada canal en dB en lugar del porcentaje"><input type="checkbox" id="show-db"> Mostrar dB</label>
+  </footer>
+
+  <dialog id="dialog">
+    <form method="dialog">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-message"></p>
+      <input id="dialog-input" maxlength="60" autocomplete="off">
+      <p id="dialog-error" class="error"></p>
+      <div class="dialog-buttons">
+        <button value="cancel" formnovalidate>Cancelar</button>
+        <button value="ok" id="dialog-ok" class="primary">Aceptar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="main.js"></script>
 </body>
 </html>
