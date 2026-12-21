@@ -19,9 +19,12 @@ dotnet build SonarLite.slnx -c Release          # what CI runs (.github/workflow
 scripts\publish.ps1 [-Start]                    # build, cleanly stop a running instance, publish to %LOCALAPPDATA%\Programs\SonarLite, restart it
 scripts\start-headless.ps1 / stop-headless.ps1  # run Sonar against standalone FakeGG on port 6399, no UI (for API experiments)
 scripts\restore-gg.ps1                          # go back to the official GG stack
+cargo build --release --manifest-path rust\Cargo.toml   # Rust port of the core (see below)
+cargo test --manifest-path rust\Cargo.toml
+scripts\start-headless.ps1 -Rust                # headless scripts with the Rust fakegg
 ```
 
-- There are no tests and no linter. To check a change, build it, then publish and exercise the real app.
+- The .NET app has no tests and no linter. To check a change, build it, then publish and exercise the real app.
 - `publish.ps1` stops a running SonarLite with `SonarLite.exe --exit`, which shuts Sonar down
   through its own sequence. Don't kill the processes: that leaves Sonar's virtual devices in a bad
   state, and the user loses audio while the app is down.
@@ -74,6 +77,14 @@ Three projects in `SonarLite.slnx`:
   - The app closes the window instead of hiding it, then forces a GC and trims the working set.
     A small memory footprint is an explicit goal (see the GC settings in the csproj).
 - **`FakeGG`** is a console wrapper around `GgHost` on a fixed port, used by the headless scripts.
+
+**`rust/`** is a Cargo workspace with a port of `SonarLite.Core`, the first phase of a possible
+Rust + Tauri version (`rust/README.md`). It is not in the solution or CI, and the WPF app doesn't
+use it. `sonarlite-core` mirrors the .NET classes (`GgHost`, `SonarProcess`, `SonarClient`,
+`SonarConfig`, `to_decibels`) using tokio, axum, reqwest, tungstenite and `windows-sys`. `fakegg`
+mirrors `FakeGG`; `fakegg --launch` also runs Sonar through `SonarProcess` and checks the API.
+It writes the same `sonar.json` as the app, so stop SonarLite (`--exit`) before running it.
+Keep the two cores in sync when the protocol changes.
 
 **`docs/sonar-api.md` is the reference** for how Sonar depends on GG, the REST endpoints, the
 websocket events and the routing and channel-disable behaviour verified against the running
