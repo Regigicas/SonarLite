@@ -11,7 +11,6 @@ mod session_end;
 mod settings;
 
 use std::fs::File;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -390,7 +389,7 @@ async fn exit(app: AppHandle, launch_gg: bool) {
     if launch_gg {
         let command = autostart::gg_command().unwrap_or_else(|| DEFAULT_GG_COMMAND.to_owned());
         let (exe, args) = autostart::split_command(&command);
-        if let Err(e) = std::process::Command::new(&exe).raw_arg(&args).spawn() {
+        if let Err(e) = shell_execute(&exe, &args) {
             error!("Could not start SteelSeries GG ({exe}): {e}");
         }
     }
@@ -407,6 +406,20 @@ fn init_logging(path: &Path) {
         .with_ansi(false)
         .with_writer(Mutex::new(file))
         .init();
+}
+
+/// Launches a program through the shell. GGEZ's manifest asks for `uiAccess`, which
+/// `CreateProcess` (and so `std::process::Command`) refuses with ERROR_ELEVATION_REQUIRED.
+fn shell_execute(exe: &str, args: &str) -> std::io::Result<()> {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let (verb, exe, args) = (wide("open"), wide(exe), wide(args));
+    let result = unsafe {
+        ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), exe.as_ptr(), args.as_ptr(), std::ptr::null(), SW_SHOWNORMAL)
+    };
+    // Values up to 32 are error codes.
+    if result as usize > 32 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
 }
 
 fn message_box(text: &str) {
