@@ -1,27 +1,33 @@
-//! Sonar Lite on Tauri. Phase 2: the same lifecycle as the WPF app (App.xaml.cs) — single
-//! instance, fake GG on a random port, Sonar supervised by SonarProcess, tray menu,
-//! autostart, clean shutdown — with a placeholder window. The mixer UI is phase 3.
+//! Sonar Lite on Tauri: the same lifecycle as the WPF app (App.xaml.cs) — single instance,
+//! fake GG on a random port, Sonar supervised by SonarProcess, tray menu, autostart, clean
+//! shutdown. The window's page (ui/) talks to `controller` through Tauri commands.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod autostart;
+mod controller;
 mod instance;
 mod session_end;
+mod settings;
 
 use std::fs::File;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use sonarlite_core::{GgHost, SonarProcess, SonarState};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    Wry,
+};
 use tokio::sync::watch;
 use tracing::{error, info};
 
+use controller::Controller;
 use instance::{Instance, Request};
 
 const SONAR_DIRECTORY: &str = r"C:\Program Files\SteelSeries\GG\apps\sonar";
@@ -38,6 +44,8 @@ struct AppState {
     /// Set once Sonar and the fake GG are stopped, at the end of [`exit`].
     stopped: watch::Sender<bool>,
     autostart_item: Mutex<Option<CheckMenuItem<Wry>>>,
+    /// Where the window was when last closed, to reopen it there (for this run only).
+    last_bounds: Mutex<Option<(PhysicalPosition<i32>, PhysicalSize<u32>)>>,
 }
 
 fn data_directory() -> PathBuf {
@@ -84,10 +92,33 @@ fn main() {
             exiting: AtomicBool::new(false),
             stopped: watch::channel(false).0,
             autostart_item: Mutex::new(None),
+            last_bounds: Mutex::new(None),
         })
-        .invoke_handler(tauri::generate_handler![get_status])
+        .invoke_handler(tauri::generate_handler![
+            get_status,
+            controller::snapshot,
+            controller::poll,
+            controller::set_volume,
+            controller::set_mute,
+            controller::set_chat_mix,
+            controller::set_output,
+            controller::select_preset,
+            controller::set_channel_enabled,
+            controller::set_show_decibels,
+            controller::app_channel_selected,
+            controller::app_set_always,
+            controller::app_remove,
+            controller::app_add,
+            controller::update_config,
+            controller::create_config,
+            controller::rename_config,
+            controller::delete_config,
+            controller::set_config_favorite,
+        ])
         .setup(move |app| {
             let handle = app.handle().clone();
+            let settings = settings::SettingsStore::load(data_directory().join("settings.json"));
+            app.manage(Controller::new(handle.clone(), settings));
             create_tray(&handle)?;
 
             let for_signals = handle.clone();
@@ -122,6 +153,9 @@ fn main() {
     app.run(|app, event| match event {
         // Closing the window keeps the app in the tray; only exit() ends it (with a code).
         RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+        RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { .. }, .. } if label == WINDOW_LABEL => {
+            remember_bounds(app);
+        }
         RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } if label == WINDOW_LABEL => {
             on_window_destroyed(app);
         }
@@ -164,9 +198,13 @@ async fn start_sonar(app: AppHandle) {
 
 fn on_sonar_state_changed(app: &AppHandle, state: SonarState) {
     info!("Sonar state: {state:?}");
+    let controller = app.state::<Arc<Controller>>();
+    match (state, app.state::<AppState>().sonar.lock().unwrap().as_ref().and_then(SonarProcess::address)) {
+        (SonarState::Running, Some(address)) => controller.attach(&address),
+        _ => controller.detach(),
+    }
     let status = match state {
-        // Phase 3 attaches the mixer's SonarClient here.
-        SonarState::Running => "Sonar en marcha".to_owned(),
+        SonarState::Running => "Conectado".to_owned(),
         SonarState::Starting => "Iniciando Sonar…".to_owned(),
         SonarState::Restarting => "Sonar se ha cerrado, reiniciando…".to_owned(),
         SonarState::Failed => {
@@ -273,11 +311,40 @@ fn open_window(app: &AppHandle) {
     }
     let built = WebviewWindowBuilder::new(app, WINDOW_LABEL, WebviewUrl::App("index.html".into()))
         .title("Sonar Lite")
-        .inner_size(560.0, 420.0)
-        .min_inner_size(420.0, 300.0)
+        .inner_size(940.0, 600.0)
+        .min_inner_size(700.0, 460.0)
+        .visible(false)
         .build();
-    if let Err(e) = built {
-        error!("Could not open the window: {e}");
+    let window = match built {
+        Ok(window) => window,
+        Err(e) => {
+            error!("Could not open the window: {e}");
+            return;
+        }
+    };
+    let bounds = *app.state::<AppState>().last_bounds.lock().unwrap();
+    if let Some((position, size)) = bounds {
+        let _ = window.set_size(size);
+        let _ = window.set_position(position);
+    } else if let (Ok(Some(monitor)), Ok(size)) = (window.primary_monitor(), window.outer_size()) {
+        // First show: bottom-right corner, next to the tray.
+        let area = monitor.work_area();
+        let margin = (12.0 * monitor.scale_factor()) as i32;
+        let x = area.position.x + area.size.width as i32 - size.width as i32 - margin;
+        let y = area.position.y + area.size.height as i32 - size.height as i32 - margin;
+        let _ = window.set_position(PhysicalPosition::new(x.max(area.position.x), y.max(area.position.y)));
+    }
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+fn remember_bounds(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(WINDOW_LABEL) else { return };
+    if window.is_minimized().unwrap_or(false) || window.is_maximized().unwrap_or(false) {
+        return;
+    }
+    if let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size()) {
+        *app.state::<AppState>().last_bounds.lock().unwrap() = Some((position, size));
     }
 }
 
@@ -308,6 +375,7 @@ async fn exit(app: AppHandle, launch_gg: bool) {
         let _ = tray.set_visible(false);
     }
 
+    app.state::<Arc<Controller>>().detach();
     let sonar = state.sonar.lock().unwrap().clone();
     if let Some(sonar) = sonar {
         sonar.stop().await;

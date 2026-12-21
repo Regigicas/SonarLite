@@ -14,6 +14,10 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 sonarlite-core.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
 tauri = { version = "2", features = ["tray-icon", "image-ico"] }
 tokio.workspace = true
 tracing.workspace = true

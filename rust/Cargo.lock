@@ -2874,12 +2874,16 @@ dependencies = [
 name = "sonarlite-app"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
  "sonarlite-core",
  "tauri",
  "tauri-build",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "uuid",
  "windows-sys 0.59.0",
  "winreg 0.55.0",
 ]
