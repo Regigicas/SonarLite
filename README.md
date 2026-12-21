@@ -89,11 +89,11 @@ de aplicaciones a canales y desactivación de canales.
 ## Estructura
 
 Escrito en Rust, con [Tauri 2](https://tauri.app) para la ventana. Se compila solo con cargo, sin
-npm ni la CLI de Tauri. Más detalle en [rust/README.md](rust/README.md).
+npm ni la CLI de Tauri. Más detalle en [crates/README.md](crates/README.md).
 
-- `rust/sonarlite-core` — `GgHost` (GG mínimo), `SonarProcess` (lanza/vigila Sonar), `SonarClient` (API REST).
-- `rust/sonarlite-app` — la app de bandeja (`SonarLite.exe`); la página de la ventana está en `ui/`.
-- `rust/fakegg` + `scripts/*-headless.ps1` — modo sin interfaz, para pruebas.
+- `crates/sonarlite-core` — `GgHost` (GG mínimo), `SonarProcess` (lanza/vigila Sonar), `SonarClient` (API REST).
+- `crates/sonarlite-app` — la app de bandeja (`SonarLite.exe`); la página de la ventana está en `ui/`.
+- `crates/fakegg` + `scripts/*-headless.ps1` — modo sin interfaz, para pruebas.
 - `docs/sonar-api.md` — arquitectura de Sonar y mapa de su API.
 - `_decompiled/` — referencia local del código de SteelSeries (ignorado por git, no redistribuir).
 

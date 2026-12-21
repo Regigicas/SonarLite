@@ -1,12 +1,12 @@
 # Código
 
-Workspace de Cargo con tres crates. Se compila con cargo a secas: sin npm y sin la CLI de
+Workspace de Cargo (en la raíz del repositorio) con tres crates. Se compila con cargo a secas: sin npm y sin la CLI de
 Tauri.
 
 ```powershell
-cargo build --release --manifest-path rust\Cargo.toml   # rust\target\release\SonarLite.exe y fakegg.exe
-cargo test --manifest-path rust\Cargo.toml
-scripts\publish.ps1                                      # compila e instala en %LOCALAPPDATA%\Programs\SonarLite
+cargo build --release   # target\release\SonarLite.exe y fakegg.exe
+cargo test
+scripts\publish.ps1     # compila e instala en %LOCALAPPDATA%\Programs\SonarLite
 ```
 
 ## `sonarlite-core`

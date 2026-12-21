@@ -1,6 +1,6 @@
-# Generates rust/sonarlite-app/icons/icon.ico: an orange disc with a white sound wave, drawn at each size
+# Generates crates/sonarlite-app/icons/icon.ico: an orange disc with a white sound wave, drawn at each size
 # (rather than downscaled) and stored as PNG frames, which Windows supports in .ico files.
-param([string]$Output = (Join-Path (Split-Path $PSScriptRoot -Parent) 'rust\sonarlite-app\icons\icon.ico'))
+param([string]$Output = (Join-Path (Split-Path $PSScriptRoot -Parent) 'crates\sonarlite-app\icons\icon.ico'))
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 

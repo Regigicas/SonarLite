@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["sonarlite-core", "fakegg", "sonarlite-app"]
+members = ["crates/sonarlite-core", "crates/fakegg", "crates/sonarlite-app"]
 
 [workspace.package]
 edition = "2024"
@@ -8,7 +8,7 @@ version = "0.1.0"
 license = "MIT"
 
 [workspace.dependencies]
-sonarlite-core = { path = "sonarlite-core" }
+sonarlite-core = { path = "crates/sonarlite-core" }
 anyhow = "1"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }

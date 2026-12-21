@@ -16,12 +16,12 @@ Requires stable Rust (MSVC toolchain); the project is Windows-only (Tauri 2 + We
 built with plain cargo: no npm, no Tauri CLI.
 
 ```powershell
-cargo build --release --manifest-path rust\Cargo.toml   # what CI runs (.github/workflows/build.yml), plus cargo test
-cargo test --manifest-path rust\Cargo.toml
+cargo build --release                           # what CI runs (.github/workflows/build.yml), plus cargo test
+cargo test
 scripts\publish.ps1 [-Start]                    # build, cleanly stop a running instance, copy SonarLite.exe to %LOCALAPPDATA%\Programs\SonarLite, restart it
 scripts\start-headless.ps1 / stop-headless.ps1  # run Sonar against the standalone fakegg on port 6399, no UI (for API experiments)
 scripts\restore-gg.ps1                          # go back to the official GG stack
-scripts\make-icon.ps1                           # regenerate rust\sonarlite-app\icons\icon.ico
+scripts\make-icon.ps1                           # regenerate crates\sonarlite-app\icons\icon.ico
 ```
 
 - clippy and rustfmt are not installed for the toolchain. To check a change, build and test it,
@@ -36,8 +36,8 @@ scripts\make-icon.ps1                           # regenerate rust\sonarlite-app\
 
 ## Architecture
 
-`rust/` is a Cargo workspace (edition 2024; tokio, axum, reqwest, tungstenite, `windows-sys`,
-winreg) with three crates (`rust/README.md` has more detail):
+The repository root is a Cargo workspace (edition 2024; tokio, axum, reqwest, tungstenite,
+`windows-sys`, winreg) with three crates in `crates/` (`crates/README.md` has more detail):
 
 - **`sonarlite-core`**:
   - `GgHost` is a minimal fake GG server. Sonar calls `POST /subApps/register` and `/subApps/ready`,

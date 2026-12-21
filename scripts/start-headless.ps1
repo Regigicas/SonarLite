@@ -11,9 +11,9 @@ $root = Split-Path $PSScriptRoot -Parent
 $logs = Join-Path $root 'logs'
 $discovery = Join-Path $env:LOCALAPPDATA 'SonarLite\sonar.json'
 
-$fakeGGExe = Join-Path $root 'rust\target\release\fakegg.exe'
+$fakeGGExe = Join-Path $root 'target\release\fakegg.exe'
 if (-not (Test-Path $fakeGGExe)) {
-    cargo build --release -p fakegg --manifest-path (Join-Path $root 'rust\Cargo.toml') | Out-Null
+    cargo build --release -p fakegg --manifest-path (Join-Path $root 'Cargo.toml') | Out-Null
 }
 
 # GGEZ supervises the others, so it goes first or it would respawn them.
