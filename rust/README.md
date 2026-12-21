@@ -1,7 +1,7 @@
-# Port a Rust (fases 1 y 2)
+# Port a Rust (fases 1 a 3)
 
-Port de SonarLite a Rust + Tauri. La app WPF sigue siendo la única versión completa: esta
-todavía no tiene mezclador, apps ni presets (fase 3).
+Port de SonarLite a Rust + Tauri. Tiene las mismas funciones que la app WPF, pero de momento
+la app de referencia sigue siendo la de WPF: el port vive en la rama `rust-core`.
 
 - **`sonarlite-core`**: el equivalente de `SonarLite.Core`.
   - `GgHost` es el GG falso. Usa axum y, como ASP.NET, ignora mayúsculas y la `/` final en las rutas.
@@ -23,16 +23,29 @@ todavía no tiene mezclador, apps ni presets (fase 3).
   - **Bandeja**: el mismo menú que la app normal. El clic izquierdo abre la ventana.
   - **Autostart**: las mismas entradas de `HKCU\...\Run`. Al activarlo aparca la de GG y,
     si una actualización de GG la vuelve a añadir, la aparca de nuevo al arrancar.
-  - **Ventana**: de momento sólo muestra el estado de Sonar. Al cerrarla se destruye, para
-    que WebView2 cierre sus procesos, y se recorta el working set.
+  - **Ventana**: las mismas tres pestañas que la app WPF.
+    - **Mezclador**: volumen y silencio de cada canal, salida física, preset, ChatMix y
+      "Mostrar dB".
+    - **Presets**: el editor completo, con la curva del ecualizador arrastrable y las reglas
+      de GG para crear, duplicar, renombrar, restablecer, borrar y marcar favoritos.
+    - **Aplicaciones**: rutas por app con reglas para la próxima vez y "Siempre".
+
+    Al cerrarla se destruye, para que WebView2 cierre sus procesos, y se recorta el working set.
+    Al volver a abrirla aparece donde estaba.
+  - **Controlador** (`controller.rs`): la parte de `MainViewModel` y `AppRouter` que no dibuja.
+    Vive mientras vive la app, no la ventana, así que con la ventana cerrada sigue escuchando
+    los eventos de Sonar, aplicando las reglas de rutas y restaurando las salidas perdidas. La
+    página (`ui/`, HTML y JavaScript sin npm) le pide instantáneas (`snapshot`, `poll`) y le
+    manda los cambios como comandos de Tauri.
   - **Apagado limpio**: también al cerrar sesión o apagar Windows. Una ventana oculta recibe
     `WM_QUERYENDSESSION` / `WM_ENDSESSION` y pide a Windows que espere a que Sonar se cierre.
   - **Archivos**: usa `settings.json` y `sonar.json` de `%LOCALAPPDATA%\SonarLite`, como la app
     .NET. Su log es `logs\sonarlite-rs.log` y el de Sonar, el mismo `logs\sonar.log`.
 
-Memoria medida con Sonar en marcha (sin contar Sonar): con la ventana abierta, unos 160 MB
-privados entre la app y los 6 procesos de WebView2. Con la ventana cerrada, la app se queda
-en 6,9 MB privados (2,9 MB de working set) y WebView2 no deja ningún proceso.
+Memoria medida con Sonar en marcha (sin contar Sonar): con la ventana abierta y la interfaz
+completa, unos 235 MB privados entre la app y los procesos de WebView2. Con la ventana
+cerrada, la app se queda en 8,6 MB privados (2,7 MB de working set) y WebView2 no deja
+ningún proceso.
 
 ```powershell
 cargo build --release --manifest-path rust\Cargo.toml

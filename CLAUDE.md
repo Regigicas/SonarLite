@@ -85,8 +85,12 @@ use it. `sonarlite-core` mirrors the .NET classes (`GgHost`, `SonarProcess`, `So
 mirrors `FakeGG`; `fakegg --launch` also runs Sonar through `SonarProcess` and checks the API.
 `sonarlite-app` (`sonarlite-rs.exe`, Tauri 2, built with plain cargo, no npm or Tauri CLI) is
 phase 2: the lifecycle of `App.xaml.cs` (same `Local\SonarLite*` mutex and events, so `--exit`
-works across both apps), tray menu, autostart with the same Run entries, a placeholder page
-in `ui/`, and clean shutdown on Windows log-off through a hidden window (`session_end.rs`).
+works across both apps), tray menu, autostart with the same Run entries, and clean shutdown
+on Windows log-off through a hidden window (`session_end.rs`). Phase 3 is the UI:
+`controller.rs` holds the non-visual half of `MainViewModel` and `AppRouter` (snapshots,
+output restore, routing rules, Sonar events; it outlives the window) and `settings.rs` reads
+and writes the same `settings.json`. The page in `ui/` is plain HTML/JS (no npm):
+`main.js` (mixer, apps, status), `presets.js` (editor), `eq.js` (bands and curve).
 The window is destroyed on close so WebView2 exits. It and `fakegg` write the same files as
 the .NET app, so stop SonarLite (`--exit`) before running them.
 Keep the two cores in sync when the protocol changes.
